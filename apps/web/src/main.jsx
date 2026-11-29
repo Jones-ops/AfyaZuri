@@ -40,6 +40,7 @@ const PurchaseOrders = lazy(() => import('./pages/inventory/PurchaseOrders.jsx')
 const InventoryItems = lazy(() => import('./pages/inventory/Items.jsx'));
 const Expiry = lazy(() => import('./pages/inventory/Expiry.jsx'));
 const Movements = lazy(() => import('./pages/inventory/Movements.jsx'));
+const Turnaround = lazy(() => import('./pages/Turnaround.jsx'));
 const Imaging = lazy(() => import('./pages/Imaging.jsx'));
 const Lab = lazy(() => import('./pages/Lab.jsx'));
 const LabReport = lazy(() => import('./pages/LabReport.jsx'));
@@ -228,6 +229,14 @@ function App() {
             element={
               <Protected perm="billing.read">
                 <Receipt />
+              </Protected>
+            }
+          />
+          <Route
+            path="reports/turnaround"
+            element={
+              <Protected perm={['reports.operational.read', 'lab.results.verify', 'imaging.report']}>
+                <Turnaround />
               </Protected>
             }
           />

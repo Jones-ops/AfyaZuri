@@ -131,3 +131,12 @@ test('critical result: entered, verified by someone else, and the doctor is aler
   await expect(lab).toContainText('28.4');
   await expect(lab).toContainText('Critically high');
 });
+
+test('the lab supervisor sees turnaround times for released tests', async ({ page }) => {
+  await signIn(page, 'labsup');
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Laboratory' }).click();
+  await page.getByRole('link', { name: 'Turnaround times' }).click();
+  const table = page.getByRole('region', { name: 'Turnaround by test' });
+  await expect(table.getByRole('row', { name: /Random blood sugar/ })).toBeVisible(); // released in the test above
+  await expect(page.getByText(/within target/)).toBeVisible();
+});

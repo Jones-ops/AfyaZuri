@@ -187,3 +187,17 @@ export const debtorsQuery = z.object({
   format: z.enum(['json', 'csv']).default('json'),
   bucket: z.enum(/** @type {[string, ...string[]]} */ (AGEING_BUCKETS)).optional(),
 });
+
+/** Turnaround reports: same day range as revenue, for lab or imaging. */
+export const turnaroundQuery = z
+  .object({
+    from: day,
+    to: day,
+    kind: z.enum(['lab', 'imaging']).default('lab'),
+    format: z.enum(['json', 'csv']).default('json'),
+  })
+  .refine((v) => v.from <= v.to, { path: ['to'], message: 'The end date is before the start date' })
+  .refine((v) => (Date.parse(v.to) - Date.parse(v.from)) / 86_400_000 <= 366, {
+    path: ['to'],
+    message: 'Choose at most one year',
+  });

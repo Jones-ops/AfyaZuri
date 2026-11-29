@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { MODALITIES } from '@afyazuri/shared';
 import { api, qs } from '../api.js';
 import { Can } from '../auth.jsx';
@@ -241,6 +241,13 @@ export default function Imaging() {
       <PageHeader
         title="Imaging"
         description="Book, perform, report and release. Every request carries its clinical indication."
+        actions={
+          <Can perm={['reports.operational.read', 'imaging.report']}>
+            <Link className="btn-secondary" to="/reports/turnaround?kind=imaging">
+              Turnaround times
+            </Link>
+          </Can>
+        }
       />
       <div role="tablist" aria-label="Stage" className="mb-4 flex flex-wrap gap-1 border-b border-slate-200 pb-2">
         {STAGES.map(([s, l]) => (

@@ -74,5 +74,5 @@ describe('encrypted backups', () => {
     const [row] = await target('audit_log').insert({ action: 'create', entity_type: 'restore_check' }).returning('id');
     expect(Number(row.id)).toBe(restoredMax + 1);
     await expect(target('audit_log').where({ id: row.id }).delete()).rejects.toThrow(/append-only/);
-  });
+  }, 120_000); // restoring a database the whole suite has filled takes a while
 });

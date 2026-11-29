@@ -207,7 +207,17 @@ export default function Lab() {
   });
   return (
     <>
-      <PageHeader title="Laboratory" description="Collect, receive, result and verify. STAT orders are listed first." />
+      <PageHeader
+        title="Laboratory"
+        description="Collect, receive, result and verify. STAT orders are listed first."
+        actions={
+          <Can perm={['reports.operational.read', 'lab.results.verify']}>
+            <Link className="btn-secondary" to="/reports/turnaround?kind=lab">
+              Turnaround times
+            </Link>
+          </Can>
+        }
+      />
       <div role="tablist" aria-label="Stage" className="mb-4 flex flex-wrap gap-1 border-b border-slate-200 pb-2">
         {STAGES.map(([s, l]) => (
           <button
