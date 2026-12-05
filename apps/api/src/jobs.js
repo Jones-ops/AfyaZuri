@@ -2,6 +2,7 @@ import { copyFile, mkdir } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import PgBoss from 'pg-boss';
 import { reconcilePendingStk } from './modules/billing/payments.js';
+import { releaseExpiredReservations } from './modules/ipd/service.js';
 import { reconcileEtims } from './modules/notifications/etims.js';
 import { createBackup, pruneBackups, verifyBackup } from './ops/backup.js';
 
@@ -70,6 +71,12 @@ export async function startJobs(deps) {
     if (n) logger.info({ tried: n }, 'etims.reconcile');
   };
 
+  // Bed holds that ran out become available again.
+  jobs['beds.release_reservations'] = async () => {
+    const n = await releaseExpiredReservations(db);
+    if (n) logger.info({ released: n }, 'beds.release_reservations');
+  };
+
   for (const [name, handler] of Object.entries(jobs)) {
     await boss.createQueue(name);
     await boss.work(name, handler);
@@ -80,6 +87,7 @@ export async function startJobs(deps) {
   else await boss.unschedule('backup.nightly').catch(() => {});
   await boss.schedule('mpesa.reconcile', '* * * * *', {}, { tz: 'Africa/Nairobi' });
   await boss.schedule('etims.reconcile', '*/10 * * * *', {}, { tz: 'Africa/Nairobi' });
+  await boss.schedule('beds.release_reservations', '*/5 * * * *', {}, { tz: 'Africa/Nairobi' });
 
   return async () => {
     await boss.stop({ graceful: true, timeout: 10_000 });

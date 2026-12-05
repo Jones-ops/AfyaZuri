@@ -275,6 +275,11 @@ export async function getEncounter({ db }, auth, id) {
     .orderBy('t.enqueued_at')
     .select('t.*', 'q.ticket_prefix', 'q.name as queue_name', 'sp.name as service_point_name');
   const all = tickets.map((t) => toTicket(t));
+  const adm = await db('admissions as a')
+    .join('wards as w', 'w.id', 'a.ward_id')
+    .leftJoin('beds as b', 'b.id', 'a.bed_id')
+    .where((w) => w.where('a.encounter_id', id).orWhere('a.source_encounter_id', id))
+    .first('a.id', 'a.admission_number', 'a.status', 'w.name as ward', 'b.label as bed');
   return {
     id: e.id,
     type: e.type,
@@ -294,6 +299,9 @@ export async function getEncounter({ db }, auth, id) {
     },
     currentTicket: all.find((t) => ACTIVE_STATUSES.includes(t.status)) ?? null,
     tickets: all,
+    admission: adm
+      ? { id: adm.id, admissionNumber: adm.admission_number, status: adm.status, ward: adm.ward, bed: adm.bed }
+      : null,
   };
 }
 
@@ -330,7 +338,8 @@ export async function closeEncounter({ db, bus }, auth, id, reason, meta) {
   return getEncounter({ db }, auth, id);
 }
 
-async function closeWithin(trx, auth, enc, reason, meta) {
+/** Close a visit inside the caller's transaction (also used when a patient is admitted). */
+export async function closeWithin(trx, auth, enc, reason, meta) {
   await trx('queue_tickets')
     .where({ encounter_id: enc.id })
     .whereIn('status', ACTIVE_STATUSES)

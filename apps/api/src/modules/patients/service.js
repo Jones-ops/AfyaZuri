@@ -39,6 +39,7 @@ export const PATIENT_LINKED_TABLES = [
   'lab_orders',
   'lab_samples',
   'imaging_orders',
+  'admissions',
 ];
 
 const BREAK_GLASS_HOURS_DEFAULT = 4;

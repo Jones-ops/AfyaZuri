@@ -227,16 +227,22 @@ export async function createBed(deps, auth, wardId, input, meta) {
  * @param {Deps} deps @param {AuthContext} auth @param {string} id @param {string} status @param {Meta} meta
  */
 export async function setBedStatus(deps, auth, id, status, meta) {
-  if (
-    !hasPermission(auth.grants, 'facilities.manage', { facilityId: auth.facilityId }) &&
-    !hasPermission(auth.grants, 'ipd.beds.manage', { facilityId: auth.facilityId })
-  )
-    throw forbidden();
   if (status === 'occupied') throw badRequest('Beds become occupied through an admission');
-  const bed = await deps.db('beds').where({ id, facility_id: auth.facilityId }).first('status');
+  if (status === 'reserved') throw badRequest('Reserve a bed for a patient from the bed board');
+  const bed = await deps
+    .db('beds as b')
+    .join('wards as w', 'w.id', 'b.ward_id')
+    .where({ 'b.id': id, 'b.facility_id': auth.facilityId })
+    .first('b.status', 'w.department_id');
   if (!bed) throw notFound('Bed');
+  // Facility admins anywhere; ward staff only on their own department's wards.
+  const scope = { facilityId: auth.facilityId, departmentId: bed.department_id };
+  if (!hasPermission(auth.grants, 'facilities.manage', scope) && !hasPermission(auth.grants, 'ipd.beds.manage', scope))
+    throw forbidden();
   if (bed.status === 'occupied') throw badRequest('This bed is occupied; discharge or transfer the patient first');
-  return camel(await auditedUpdate(deps, auth, meta, 'beds', 'bed', id, { status }));
+  return camel(
+    await auditedUpdate(deps, auth, meta, 'beds', 'bed', id, { status, reserved_for: null, reserved_until: null }),
+  );
 }
 
 // ---- Settings --------------------------------------------------------------

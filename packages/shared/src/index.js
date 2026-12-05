@@ -20,3 +20,4 @@ export * from './schemas/lab.js';
 export * from './barcode.js';
 export * from './labFlags.js';
 export * from './schemas/imaging.js';
+export * from './schemas/ipd.js';

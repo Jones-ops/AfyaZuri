@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ageParts } from '@afyazuri/shared';
 import { api } from '../api.js';
 import { Can } from '../auth.jsx';
+import AdmitPanel from '../components/emr/AdmitPanel.jsx';
 import DiagnosesPanel from '../components/emr/DiagnosesPanel.jsx';
 import ImagingPanel from '../components/emr/ImagingPanel.jsx';
 import LabOrdersPanel from '../components/emr/LabOrdersPanel.jsx';
@@ -63,6 +64,24 @@ export default function EncounterWorkspace() {
           </>
         }
       />
+      {v.admission && (
+        <div className="mb-4">
+          <Alert kind="info">
+            {v.admission.status === 'admitted' ? 'Admitted' : 'Was admitted'} to {v.admission.ward}
+            {v.admission.bed && `, bed ${v.admission.bed}`} ·{' '}
+            <Link to={`/ipd/admissions/${v.admission.id}`} className="underline">
+              {v.admission.admissionNumber}
+            </Link>
+          </Alert>
+        </div>
+      )}
+      {v.status === 'open' && v.type !== 'ipd' && p.clinical.canView && (
+        <Can perm="ipd.admit">
+          <div className="mb-4">
+            <AdmitPanel encounterId={id} patient={{ ...v.patient, id: p.id }} />
+          </div>
+        </Can>
+      )}
       {!p.clinical.canView ? (
         <Alert kind="warn">
           {p.clinical.reason === 'restricted'

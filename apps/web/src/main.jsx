@@ -42,6 +42,8 @@ const Expiry = lazy(() => import('./pages/inventory/Expiry.jsx'));
 const Movements = lazy(() => import('./pages/inventory/Movements.jsx'));
 const Turnaround = lazy(() => import('./pages/Turnaround.jsx'));
 const Imaging = lazy(() => import('./pages/Imaging.jsx'));
+const Wards = lazy(() => import('./pages/Wards.jsx'));
+const Admission = lazy(() => import('./pages/Admission.jsx'));
 const Lab = lazy(() => import('./pages/Lab.jsx'));
 const LabReport = lazy(() => import('./pages/LabReport.jsx'));
 const LabLabels = lazy(() => import('./pages/LabLabels.jsx'));
@@ -237,6 +239,22 @@ function App() {
             element={
               <Protected perm={['reports.operational.read', 'lab.results.verify', 'imaging.report']}>
                 <Turnaround />
+              </Protected>
+            }
+          />
+          <Route
+            path="wards"
+            element={
+              <Protected perm="ipd.read">
+                <Wards />
+              </Protected>
+            }
+          />
+          <Route
+            path="ipd/admissions/:id"
+            element={
+              <Protected perm={['ipd.read', 'ipd.admit']}>
+                <Admission />
               </Protected>
             }
           />

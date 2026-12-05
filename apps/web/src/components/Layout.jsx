@@ -19,6 +19,7 @@ const NAV = [
     perm: ['billing.waiver.approve', 'billing.refund.approve', 'billing.payment.receive'],
   },
   { to: '/billing/setup', key: 'billingSetup', perm: 'billing.pricelist.manage' },
+  { to: '/wards', key: 'wards', perm: 'ipd.read' },
   { to: '/lab', key: 'lab', perm: 'lab.read' },
   { to: '/imaging', key: 'imaging', perm: 'imaging.read' },
   { to: '/pharmacy', key: 'pharmacy', perm: 'pharmacy.read' },

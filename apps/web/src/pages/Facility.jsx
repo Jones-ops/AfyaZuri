@@ -352,11 +352,13 @@ function Beds({ wardId }) {
                 value={b.status}
                 onChange={(e) => status.mutate({ id: b.id, s: e.target.value })}
               >
-                {BED_STATUS.filter((s) => s !== 'occupied').map((s) => (
-                  <option key={s} value={s}>
-                    {s.replace(/_/g, ' ')}
-                  </option>
-                ))}
+                {BED_STATUS.filter((s) => s !== 'occupied' && (s !== 'reserved' || b.status === 'reserved')).map(
+                  (s) => (
+                    <option key={s} value={s}>
+                      {s.replace(/_/g, ' ')}
+                    </option>
+                  ),
+                )}
               </select>
             )}
           </div>

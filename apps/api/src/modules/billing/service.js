@@ -467,6 +467,7 @@ export async function onEncounterOpened(trx, auth, encounter) {
     registration: 'REG-NEW',
     opd: 'CONS-OPD',
     emergency: 'CONS-EMER',
+    ipd: 'ADM-FEE',
   });
   await ensureBillForEncounter(trx, auth, encounter);
   const earlier = await trx('encounters')
