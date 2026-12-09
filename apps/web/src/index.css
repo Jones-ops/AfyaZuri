@@ -394,3 +394,61 @@
     transform: none;
   }
 }
+
+/* Choice chips (radio buttons styled as pills). */
+.chip {
+  border: 1px solid rgb(203 213 225);
+  border-radius: 9999px;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.8125rem;
+  background: linear-gradient(180deg, #fff, rgb(248 250 252));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.8),
+    0 1px 2px rgb(15 23 42 / 0.06);
+  transition:
+    background-color 120ms,
+    border-color 120ms,
+    box-shadow 120ms;
+}
+.chip-on {
+  border-color: rgb(15 118 110);
+  background: rgb(240 253 250);
+  color: rgb(17 94 89);
+  box-shadow: inset 0 1px 2px rgb(15 23 42 / 0.12);
+}
+.chip:has(input:focus-visible) {
+  outline: 2px solid rgb(13 148 136);
+  outline-offset: 2px;
+}
+
+/* MAR dose slots. */
+.mar-slot {
+  border-color: rgb(226 232 240);
+  background: linear-gradient(180deg, #fff, rgb(248 250 252));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.8),
+    0 1px 2px rgb(15 23 42 / 0.06);
+}
+.mar-slot:enabled:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px -4px rgb(15 23 42 / 0.25);
+}
+.mar-slot:disabled {
+  cursor: default;
+}
+.mar-overdue {
+  border-color: rgb(252 165 165);
+  background: rgb(254 242 242);
+}
+.mar-due {
+  border-color: rgb(147 197 253);
+  background: rgb(239 246 255);
+}
+.mar-given {
+  border-color: rgb(167 243 208);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mar-slot:enabled:hover {
+    transform: none;
+  }
+}

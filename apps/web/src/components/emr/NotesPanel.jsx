@@ -12,14 +12,20 @@ const SOAP = [
 ];
 
 /** Write SOAP notes from templates; signed notes are locked and corrected by addenda. */
-export default function NotesPanel({ encounterId, notes, onChange }) {
-  const { me } = useAuth();
+export default function NotesPanel({ encounterId, encounterType = 'opd', notes, onChange }) {
+  const { me, can } = useAuth();
   const templates = useQuery({
     queryKey: ['note-templates'],
     queryFn: () => api.get('/note-templates'),
     staleTime: Infinity,
   });
-  const [templateCode, setTemplateCode] = useState('opd_general');
+  // Inpatient visits start on a ward round (prescribers) or a nursing note (nurses).
+  const [templateCode, setTemplateCode] = useState(
+    encounterType === 'ipd' ? (can('orders.prescription.create') ? 'ward_round' : 'nursing') : 'opd_general',
+  );
+  const offered = (templates.data?.data ?? []).filter(
+    (t) => t.departments.includes(encounterType) || t.code === templateCode,
+  );
   const [text, setText] = useState({ subjective: '', objective: '', assessment: '', plan: '' });
   const clientId = useRef(crypto.randomUUID());
   const template = templates.data?.data.find((t) => t.code === templateCode);
@@ -49,7 +55,7 @@ export default function NotesPanel({ encounterId, notes, onChange }) {
         <div className="space-y-3">
           <Field label="Template">
             <select className="input max-w-sm" value={templateCode} onChange={(e) => setTemplateCode(e.target.value)}>
-              {templates.data?.data.map((t) => (
+              {offered.map((t) => (
                 <option key={t.code} value={t.code}>
                   {t.name}
                 </option>

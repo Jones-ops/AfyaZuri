@@ -64,3 +64,84 @@ test('admission from a visit, then a bed move on the bed board', async ({ browse
   await expect(old).toContainText('available');
   await expect(ward.locator('.bed-card').filter({ hasText: patient.mrn })).toContainText('occupied');
 });
+
+test('ward nurse charts an as-needed dose and reads the vitals chart', async ({ browser }) => {
+  const rec = await (await browser.newContext()).newPage();
+  await signIn(rec, 'records');
+  const doc = await (await browser.newContext()).newPage();
+  await signIn(doc, 'doctor');
+  const patient = await (
+    await rec.request.post('/api/v1/patients', {
+      headers: H,
+      data: {
+        firstName: cap(letters(7)),
+        lastName: cap(letters(8)),
+        sex: 'male',
+        dateOfBirth: '1975-05-05',
+        phone: `07${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`,
+      },
+    })
+  ).json();
+  const wards = (await (await doc.request.get('/api/v1/ipd/beds', { headers: H })).json()).data;
+  const ward = wards.find((w) => w.code === 'MMW');
+  const adm = await (
+    await doc.request.post('/api/v1/ipd/admissions', {
+      headers: { ...H, 'Idempotency-Key': `e2e-${Date.now()}` },
+      data: {
+        patientId: patient.id,
+        wardId: ward.id,
+        bedId: ward.beds.find((b) => b.status === 'available').id,
+        admittingDiagnosis: 'Lobar pneumonia',
+      },
+    })
+  ).json();
+  expect(adm.encounterId, JSON.stringify(adm)).toBeTruthy();
+  const para = (await (await doc.request.get('/api/v1/formulary?q=paracetamol', { headers: H })).json()).data.find(
+    (d) => d.code === 'PARA500',
+  );
+  const rx = await doc.request.post(`/api/v1/encounters/${adm.encounterId}/prescriptions`, {
+    headers: { ...H, 'Idempotency-Key': `e2e-rx-${Date.now()}` },
+    data: {
+      items: [
+        {
+          itemId: para.id,
+          doseValue: 1000,
+          doseUnit: 'mg',
+          route: 'oral',
+          frequency: 'PRN',
+          durationDays: 3,
+          quantity: 12,
+        },
+      ],
+    },
+  });
+  expect(rx.status(), await rx.text()).toBe(201);
+
+  const nurse = await (await browser.newContext()).newPage();
+  await signIn(nurse, 'wardnurse');
+  for (const t of [38.9, 37.2])
+    await nurse.request.post(`/api/v1/encounters/${adm.encounterId}/vitals`, {
+      headers: H,
+      data: { temperatureC: t, pulse: 96, systolic: 128, diastolic: 82, respRate: 22, spo2: 95 },
+    });
+
+  await nurse.goto(`/ipd/admissions/${adm.id}`);
+  await nurse.getByRole('tab', { name: 'Medication chart' }).click();
+  const line = nurse.getByRole('listitem', { name: para.name });
+  await line.getByRole('button', { name: 'Record a dose' }).click();
+  const form = line.getByRole('form');
+  await form.getByText('Refused').click();
+  await expect(form.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await form.getByText('Given', { exact: true }).click();
+  await form.getByLabel('Note').fill('Temperature 38.9');
+  await form.getByRole('button', { name: /Given 1000 mg/ }).click();
+  await expect(line).toContainText('1000 mg oral at');
+  await expect(nurse.getByText('1 given')).toBeVisible();
+
+  await nurse.getByRole('tab', { name: 'Vitals chart' }).click();
+  const temp = nurse.getByRole('figure', { name: 'Temperature' });
+  await expect(temp).toContainText('latest 37.2');
+  await expect(temp).toContainText('1 flagged');
+  await nurse.getByRole('button', { name: 'Show as table' }).click();
+  await expect(nurse.getByRole('cell', { name: /Fever/ })).toBeVisible();
+});

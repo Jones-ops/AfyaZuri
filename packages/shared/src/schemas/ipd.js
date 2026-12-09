@@ -46,3 +46,24 @@ export const admissionsQuery = z.object({
   status: z.enum(['admitted', 'discharged']).default('admitted'),
   q: text(60).optional(),
 });
+
+export const marQuery = z.object({ date: ymd.optional() });
+
+export const marBody = z
+  .object({
+    prescriptionItemId: z.string().uuid(),
+    /** The due time of a scheduled dose (left out for as-needed and one-off doses). */
+    scheduledFor: z.string().datetime({ offset: true }).optional().nullable(),
+    status: z.enum(['given', 'held', 'refused', 'missed', 'not_available']),
+    doseValue: z.coerce.number().positive().max(100000).optional(),
+    givenAt: z.string().datetime({ offset: true }).optional().nullable(),
+    reason: text(300).optional().nullable(),
+    notes: text(500).optional().nullable(),
+    clientId: z.string().uuid().optional(),
+  })
+  .refine((v) => v.status === 'given' || (v.reason ?? '').length >= 3, {
+    path: ['reason'],
+    message: 'Say why the dose was not given',
+  });
+
+export const voidBody = z.object({ reason: text(300).min(5, 'Say why this entry is wrong') });

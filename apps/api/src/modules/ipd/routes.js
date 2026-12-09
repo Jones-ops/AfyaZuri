@@ -1,9 +1,19 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { admissionsQuery, admitBody, bedStateBody, idParams, transferBody } from '@afyazuri/shared';
+import {
+  admissionsQuery,
+  admitBody,
+  bedStateBody,
+  idParams,
+  marBody,
+  marQuery,
+  transferBody,
+  voidBody,
+} from '@afyazuri/shared';
 import { requestMeta, validate } from '../../lib/http.js';
 import { requirePermission } from '../../middleware/auth.js';
 import { idempotent } from '../../middleware/idempotency.js';
+import * as mar from './mar.js';
 import * as svc from './service.js';
 
 const boardQuery = z.object({ wardId: z.string().uuid().optional() });
@@ -46,6 +56,30 @@ export function ipdRoutes(deps) {
     idempotent(deps.db, { required: true }),
     validate({ params: idParams, body: transferBody }),
     async (req, res) => res.json(await svc.transfer(deps, req.auth, req.valid.params.id, req.valid.body, m(req))),
+  );
+
+  // Medication administration record
+  r.get(
+    '/ipd/admissions/:id/mar',
+    requirePermission(['ipd.read', 'emr.read']),
+    validate({ params: idParams, query: marQuery }),
+    async (req, res) => res.json(await mar.getMar(deps, req.auth, req.valid.params.id, req.valid.query.date)),
+  );
+  r.post(
+    '/ipd/admissions/:id/mar',
+    requirePermission('ipd.mar.write'),
+    idempotent(deps.db, { required: true }),
+    validate({ params: idParams, body: marBody }),
+    async (req, res) =>
+      res.status(201).json(await mar.recordDose(deps, req.auth, req.valid.params.id, req.valid.body, m(req))),
+  );
+  r.post(
+    '/ipd/mar/:id/void',
+    requirePermission('ipd.mar.write'),
+    idempotent(deps.db, { required: true }),
+    validate({ params: idParams, body: voidBody }),
+    async (req, res) =>
+      res.json(await mar.voidDose(deps, req.auth, req.valid.params.id, req.valid.body.reason, m(req))),
   );
   return r;
 }

@@ -209,7 +209,9 @@ export async function cancelPrescription({ db }, auth, id, reason, meta) {
     for (const i of items) {
       if (['dispensed', 'cancelled'].includes(i.status)) continue;
       const status = toMilli(i.dispensed_qty) > 0 ? 'dispensed' : 'cancelled';
-      await trx('prescription_items').where({ id: i.id }).update({ status, cancel_reason: reason });
+      await trx('prescription_items')
+        .where({ id: i.id })
+        .update({ status, cancel_reason: reason, stopped_at: trx.fn.now() });
       i.status = status;
     }
     const [after] = await trx('prescriptions')

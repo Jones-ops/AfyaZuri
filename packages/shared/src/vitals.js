@@ -174,6 +174,18 @@ export const NOTE_TEMPLATES = [
     },
   },
   {
+    code: 'ward_round',
+    name: 'Ward round',
+    noteType: 'ward_round',
+    departments: ['ipd', 'maternity'],
+    prompts: {
+      subjective: 'Overnight events, symptoms',
+      objective: 'Examination, vitals trend, results',
+      assessment: 'Progress against the admitting diagnosis',
+      plan: 'Changes to treatment, investigations, expected discharge',
+    },
+  },
+  {
     code: 'procedure',
     name: 'Procedure note',
     noteType: 'procedure',

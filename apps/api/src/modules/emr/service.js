@@ -223,6 +223,19 @@ export async function createNote({ db }, auth, encounterId, input, meta) {
     throw forbidden('Your role can save drafts but not sign notes', { required: ['emr.notes.sign'] });
   if (input.templateCode && !NOTE_TEMPLATES.some((t) => t.code === input.templateCode))
     throw badRequest('Unknown note template');
+  // Ward rounds belong to inpatient stays. Ward entries (rounds and nursing notes) on an
+  // inpatient visit are written by staff of that ward's department.
+  if (input.noteType === 'ward_round' && encounter.type !== 'ipd')
+    throw badRequest('Ward-round notes are for admitted patients');
+  if (['nursing', 'ward_round'].includes(input.noteType) && encounter.type === 'ipd') {
+    if (
+      !hasPermission(auth.grants, 'ipd.nursing.write', {
+        facilityId: auth.facilityId,
+        departmentId: encounter.department_id,
+      })
+    )
+      throw forbidden('You cannot write ward entries for this ward', { required: ['ipd.nursing.write'] });
+  }
   const id = await db.transaction(async (trx) => {
     const [n] = await trx('clinical_notes')
       .insert({

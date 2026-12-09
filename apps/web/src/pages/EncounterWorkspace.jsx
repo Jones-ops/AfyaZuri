@@ -102,7 +102,7 @@ export default function EncounterWorkspace() {
           />
           <DiagnosesPanel encounterId={id} diagnoses={clinical.data.diagnoses} onChange={refresh} />
           <div className="xl:col-span-2">
-            <NotesPanel encounterId={id} notes={clinical.data.notes} onChange={refresh} />
+            <NotesPanel encounterId={id} encounterType={v.type} notes={clinical.data.notes} onChange={refresh} />
           </div>
           <LabOrdersPanel encounterId={id} />
           <ImagingPanel encounterId={id} />
