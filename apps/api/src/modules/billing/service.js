@@ -519,6 +519,9 @@ const toBill = (b) => ({
   status: b.status,
   encounterId: b.encounter_id,
   billingMode: b.billing_mode,
+  encounterType: b.encounter_type ?? null,
+  // An inpatient bill still open (patient not yet discharged) takes deposits ahead of charges.
+  acceptsDeposit: b.status === 'open' && b.encounter_type === 'ipd',
   patient: b.patient_id
     ? { id: b.patient_id, mrn: b.mrn, fullName: [b.first_name, b.middle_name, b.last_name].filter(Boolean).join(' ') }
     : { id: null, mrn: null, fullName: b.customer_name },
@@ -542,8 +545,10 @@ const billQuery = (db) =>
     .leftJoin('patient_payer_schemes as ps', 'ps.id', 'b.patient_payer_scheme_id')
     .leftJoin('schemes as s', 's.id', 'ps.scheme_id')
     .leftJoin('payers as py', 'py.id', 's.payer_id')
+    .leftJoin('encounters as e', 'e.id', 'b.encounter_id')
     .select(
       'b.*',
+      'e.type as encounter_type',
       'p.mrn',
       'p.first_name',
       'p.middle_name',
@@ -608,6 +613,7 @@ export async function getBill({ db }, auth, id) {
       amount: money(p.amount),
       reference: p.reference,
       status: p.status,
+      deposit: p.is_deposit,
       receivedAt: p.received_at,
       receivedBy: p.received_by_name,
       receiptNumber: p.receipt_number,

@@ -13,6 +13,7 @@ import {
 import { requestMeta, validate } from '../../lib/http.js';
 import { requirePermission } from '../../middleware/auth.js';
 import { idempotent } from '../../middleware/idempotency.js';
+import * as billing from './billing.js';
 import * as mar from './mar.js';
 import * as svc from './service.js';
 
@@ -56,6 +57,14 @@ export function ipdRoutes(deps) {
     idempotent(deps.db, { required: true }),
     validate({ params: idParams, body: transferBody }),
     async (req, res) => res.json(await svc.transfer(deps, req.auth, req.valid.params.id, req.valid.body, m(req))),
+  );
+
+  // Money: running bill, deposits and the days charged
+  r.get(
+    '/ipd/admissions/:id/billing',
+    requirePermission(['billing.read', 'ipd.read']),
+    validate({ params: idParams }),
+    async (req, res) => res.json(await billing.admissionBilling(deps, req.auth, req.valid.params.id)),
   );
 
   // Medication administration record

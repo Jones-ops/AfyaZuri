@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
+import AdmissionBill from '../components/ipd/AdmissionBill.jsx';
 import MedicationChart from '../components/ipd/MedicationChart.jsx';
 import VitalsChart from '../components/ipd/VitalsChart.jsx';
 import { Badge, ErrorMessage, PageHeader, PageSkeleton, Spinner, formatDateTime } from '../components/ui.jsx';
@@ -131,6 +132,7 @@ export default function Admission() {
               ))}
             </ol>
           </section>
+          <AdmissionBill admissionId={a.id} />
         </div>
       )}
     </>

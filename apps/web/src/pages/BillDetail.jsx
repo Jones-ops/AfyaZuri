@@ -259,7 +259,10 @@ function Payments({ bill: b }) {
           {b.payments.map((p) => (
             <tr key={p.id}>
               <td className="whitespace-nowrap">{formatDateTime(p.receivedAt)}</td>
-              <td className="uppercase">{p.method}</td>
+              <td>
+                <span className="uppercase">{p.method}</span>
+                {p.deposit && <span className="ml-1 text-xs text-slate-500">deposit</span>}
+              </td>
               <td className="font-mono">{p.reference ?? '—'}</td>
               <td className="font-mono">
                 {p.receiptId ? (

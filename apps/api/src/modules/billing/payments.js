@@ -190,6 +190,7 @@ async function recordPayment(trx, deps, actor, p, meta) {
       received_at: trx.fn.now(),
       notes: p.notes ?? null,
       client_id: p.clientId ?? null,
+      is_deposit: !!p.deposit,
     })
     .returning('*');
   const receipt = await issueReceipt(trx, payment, actor.userId ?? null);
@@ -201,7 +202,12 @@ async function recordPayment(trx, deps, actor, p, meta) {
     patientId: bill.patient_id,
     after: payment,
     facilityId: bill.facility_id,
-    metadata: { receiptNumber: receipt.receipt_number, billNumber: bill.bill_number, method: p.method },
+    metadata: {
+      receiptNumber: receipt.receipt_number,
+      billNumber: bill.bill_number,
+      method: p.method,
+      deposit: !!p.deposit,
+    },
   });
   await deps.bus.publish(trx, {
     type: 'payment.completed',
@@ -269,7 +275,12 @@ export async function receivePayment(deps, auth, billId, input, meta) {
       .first();
     if (!bill) throw notFound('Bill');
     if (bill.status === 'cancelled') throw conflict('This bill is cancelled');
-    if (toCents(input.amount) > toCents(bill.balance))
+    if (input.deposit) {
+      // Deposits go on an open inpatient bill and may run ahead of the charges.
+      const enc = bill.encounter_id ? await trx('encounters').where({ id: bill.encounter_id }).first('type') : null;
+      if (bill.status !== 'open' || enc?.type !== 'ipd')
+        throw new AppError(409, 'NOT_A_DEPOSIT_BILL', 'Deposits are taken on the bill of a patient still admitted');
+    } else if (toCents(input.amount) > toCents(bill.balance))
       throw new AppError(409, 'OVERPAYMENT', `The patient owes ${money(bill.balance)}; take no more than that.`, {
         balance: money(bill.balance),
       });
@@ -286,6 +297,7 @@ export async function receivePayment(deps, auth, billId, input, meta) {
         shiftId: shift.id,
         notes: input.notes,
         clientId: input.clientId,
+        deposit: !!input.deposit,
       },
       meta,
     );

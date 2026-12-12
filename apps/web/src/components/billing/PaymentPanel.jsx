@@ -22,7 +22,8 @@ export default function PaymentPanel({ bill }) {
     qc.invalidateQueries({ queryKey: ['bill', bill.id] });
     qc.invalidateQueries({ queryKey: ['shift'] });
   };
-  if (toCents(bill.balance) <= 0 && !done) return null;
+  const owes = toCents(bill.balance) > 0;
+  if (!owes && !done && !bill.acceptsDeposit) return null;
 
   return (
     <section className="card mb-4 p-4" aria-labelledby="take-pay-h">
@@ -37,10 +38,10 @@ export default function PaymentPanel({ bill }) {
             Go to the cashier desk
           </Link>
         </Alert>
-      ) : toCents(bill.balance) > 0 ? (
+      ) : owes || bill.acceptsDeposit ? (
         <>
           <div role="tablist" aria-label="Payment method" className="mb-3 flex flex-wrap gap-1">
-            {METHODS.map(([k, label]) => (
+            {METHODS.filter(([k]) => owes || k !== 'mpesa').map(([k, label]) => (
               <button
                 key={k}
                 role="tab"
@@ -102,11 +103,14 @@ function PaidNotice({ result }) {
 }
 
 function DeskForm({ bill, method, onDone }) {
-  const [amount, setAmount] = useState(bill.balance);
+  const owes = toCents(bill.balance) > 0;
+  // On an inpatient bill still open, money taken is a deposit (it may run ahead of the charges).
+  const [deposit, setDeposit] = useState(!!bill.acceptsDeposit && !owes);
+  const [amount, setAmount] = useState(owes ? bill.balance : '');
   const [tendered, setTendered] = useState('');
   const [reference, setReference] = useState('');
   const key = useRef(crypto.randomUUID());
-  useEffect(() => setAmount(bill.balance), [bill.balance]);
+  useEffect(() => setAmount(toCents(bill.balance) > 0 ? bill.balance : ''), [bill.balance]);
   const m = useMutation({
     mutationFn: () =>
       api.post(
@@ -116,6 +120,7 @@ function DeskForm({ bill, method, onDone }) {
           amount,
           ...(tendered ? { tendered } : {}),
           ...(reference ? { reference } : {}),
+          ...(deposit ? { deposit: true } : {}),
           clientId: key.current,
         },
         { 'Idempotency-Key': key.current },
@@ -141,7 +146,18 @@ function DeskForm({ bill, method, onDone }) {
         m.mutate();
       }}
     >
-      <Field label="Amount (KES)" hint={`Patient owes ${formatKES(bill.balance)}`}>
+      {bill.acceptsDeposit && (
+        <label className="flex items-center gap-2 text-sm sm:col-span-3">
+          <input type="checkbox" checked={deposit} disabled={!owes} onChange={(e) => setDeposit(e.target.checked)} />
+          Deposit (held against the inpatient bill; may be more than is owed so far)
+        </label>
+      )}
+      <Field
+        label="Amount (KES)"
+        hint={
+          owes ? `Patient owes ${formatKES(bill.balance)}` : `In credit ${formatKES(fromCents(-toCents(bill.balance)))}`
+        }
+      >
         <input
           className="input text-lg"
           inputMode="decimal"
@@ -167,7 +183,7 @@ function DeskForm({ bill, method, onDone }) {
         </Field>
       )}
       <button className="btn-primary min-h-11" disabled={m.isPending || (method !== 'cash' && !reference)}>
-        Receive {method}
+        {deposit ? 'Take deposit' : `Receive ${method}`}
       </button>
       <div className="sm:col-span-3">
         <ErrorMessage error={m.error} />

@@ -2,6 +2,7 @@ import { copyFile, mkdir } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import PgBoss from 'pg-boss';
 import { reconcilePendingStk } from './modules/billing/payments.js';
+import { runDailyCharges } from './modules/ipd/billing.js';
 import { releaseExpiredReservations } from './modules/ipd/service.js';
 import { reconcileEtims } from './modules/notifications/etims.js';
 import { createBackup, pruneBackups, verifyBackup } from './ops/backup.js';
@@ -71,6 +72,12 @@ export async function startJobs(deps) {
     if (n) logger.info({ tried: n }, 'etims.reconcile');
   };
 
+  // Inpatient daily charges (each census day once) and deposit alerts.
+  jobs['ipd.daily_charges'] = async () => {
+    const r = await runDailyCharges({ db, logger });
+    if (r.posted || r.alerts) logger.info(r, 'ipd.daily_charges');
+  };
+
   // Bed holds that ran out become available again.
   jobs['beds.release_reservations'] = async () => {
     const n = await releaseExpiredReservations(db);
@@ -88,6 +95,7 @@ export async function startJobs(deps) {
   await boss.schedule('mpesa.reconcile', '* * * * *', {}, { tz: 'Africa/Nairobi' });
   await boss.schedule('etims.reconcile', '*/10 * * * *', {}, { tz: 'Africa/Nairobi' });
   await boss.schedule('beds.release_reservations', '*/5 * * * *', {}, { tz: 'Africa/Nairobi' });
+  await boss.schedule('ipd.daily_charges', '*/15 * * * *', {}, { tz: 'Africa/Nairobi' });
 
   return async () => {
     await boss.stop({ graceful: true, timeout: 10_000 });

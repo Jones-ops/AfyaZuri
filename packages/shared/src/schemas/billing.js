@@ -120,6 +120,8 @@ export const paymentBody = z
     /** Cash only: what the patient handed over, to show change due. */
     tendered: amount.optional(),
     notes: z.string().trim().max(300).optional().nullable(),
+    /** A deposit on an inpatient bill (may exceed what is owed so far). */
+    deposit: z.boolean().optional(),
     clientId: z.string().uuid().optional(),
   })
   .refine((v) => v.method === 'cash' || !!v.reference, {

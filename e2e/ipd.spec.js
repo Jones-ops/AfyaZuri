@@ -145,3 +145,60 @@ test('ward nurse charts an as-needed dose and reads the vitals chart', async ({ 
   await nurse.getByRole('button', { name: 'Show as table' }).click();
   await expect(nurse.getByRole('cell', { name: /Fever/ })).toBeVisible();
 });
+
+test('cashier takes a deposit on an inpatient bill; the admission shows the credit', async ({ browser }) => {
+  const rec = await (await browser.newContext()).newPage();
+  await signIn(rec, 'records');
+  const patient = await (
+    await rec.request.post('/api/v1/patients', {
+      headers: H,
+      data: {
+        firstName: cap(letters(7)),
+        lastName: cap(letters(8)),
+        sex: 'male',
+        dateOfBirth: '1980-08-08',
+        phone: `07${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`,
+      },
+    })
+  ).json();
+  const doc = await (await browser.newContext()).newPage();
+  await signIn(doc, 'doctor');
+  const ward = (await (await doc.request.get('/api/v1/ipd/beds', { headers: H })).json()).data.find(
+    (w) => w.code === 'MMW',
+  );
+  const adm = await (
+    await doc.request.post('/api/v1/ipd/admissions', {
+      headers: { ...H, 'Idempotency-Key': `e2e-dep-${Date.now()}` },
+      data: {
+        patientId: patient.id,
+        wardId: ward.id,
+        bedId: ward.beds.find((b) => b.status === 'available').id,
+        admittingDiagnosis: 'Diabetic foot ulcer',
+      },
+    })
+  ).json();
+  expect(adm.encounterId, JSON.stringify(adm)).toBeTruthy();
+
+  const cash = await (await browser.newContext()).newPage();
+  await signIn(cash, 'cashier');
+  const current = await (await cash.request.get('/api/v1/shifts/current', { headers: H })).json();
+  if (!current.shift) await cash.request.post('/api/v1/shifts', { headers: H, data: { openingFloat: '0' } });
+  const bill = await (await cash.request.get(`/api/v1/encounters/${adm.encounterId}/bill`, { headers: H })).json();
+  await cash.goto(`/billing/bills/${bill.id}`);
+  const panel = cash.getByRole('region', { name: 'Take payment' });
+  await panel.getByLabel(/Deposit/).check();
+  await panel.getByLabel('Amount (KES)').fill('10000');
+  await panel.getByLabel('Cash handed over').fill('10000');
+  await panel.getByRole('button', { name: 'Take deposit' }).click();
+  await expect(panel.getByText(/Paid KES\s*10,000/)).toBeVisible();
+  // Close the shift again so later tests start without one.
+  await cash.request.post('/api/v1/shifts/current/close', {
+    headers: H,
+    data: { declared: { cash: '10000', mpesa: '0', card: '0', bank: '0' } },
+  });
+
+  await doc.goto(`/ipd/admissions/${adm.id}`);
+  const card = doc.getByRole('region', { name: 'Inpatient bill' });
+  await expect(card).toContainText('In credit');
+  await expect(card).toContainText(/of which deposits\s*KES\s*10,000\.00/);
+});
